@@ -1,4 +1,4 @@
-import { MARQUEE_ENTITIES } from '../data/portfolioData';
+import { MARQUEE_ENTITIES } from '../content/portfolioData';
 
 /**
  * Effect 3 — Single-row credential & stack marquee scrolling right to left over 30s.

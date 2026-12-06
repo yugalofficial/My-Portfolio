@@ -1,6 +1,6 @@
 import { ArrowUpRight } from 'lucide-react';
 import { motion } from 'motion/react';
-import { WHAT_I_DO_PILLARS } from '../data/portfolioData';
+import { WHAT_I_DO_PILLARS } from '../content/portfolioData';
 
 interface WhatIDoSectionProps {
   onNavigateSection: (sectionId: string) => void;

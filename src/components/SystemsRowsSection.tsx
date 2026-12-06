@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight } from 'lucide-react';
-import { CORE_SYSTEM_ROWS, type SystemRowItem } from '../data/portfolioData';
+import { CORE_SYSTEM_ROWS, type SystemRowItem } from '../content/portfolioData';
 
 interface SystemsRowsSectionProps {
   onOpenCaseStudy: (slug: string) => void;

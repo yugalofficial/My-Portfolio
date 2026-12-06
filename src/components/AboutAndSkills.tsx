@@ -4,7 +4,7 @@ import {
   EDUCATION_LIST,
   EXPERIENCE_TIMELINE,
   PROFILE,
-} from '../data/portfolioData';
+} from '../content/portfolioData';
 
 export function AboutAndSkills() {
   const [imgError, setImgError] = useState(false);

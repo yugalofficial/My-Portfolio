@@ -1,4 +1,4 @@
-import { PROFILE } from '../data/portfolioData';
+import { PROFILE } from '../content/portfolioData';
 
 interface FooterProps {
   onOpenAdmin: () => void;

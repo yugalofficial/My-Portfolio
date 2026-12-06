@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Github, ShieldAlert } from 'lucide-react';
-import { PROJECTS } from '../data/portfolioData';
+import { PROJECTS } from '../content/portfolioData';
 import type { ProjectCaseStudy } from '../types/portfolio';
 
 interface CaseStudyViewProps {

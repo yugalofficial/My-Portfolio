@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Menu, X } from 'lucide-react';
-import { PROFILE } from '../data/portfolioData';
+import { PROFILE } from '../content/portfolioData';
 
 interface NavbarProps {
   activeView: 'home' | 'case-study' | 'admin';

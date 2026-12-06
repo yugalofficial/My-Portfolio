@@ -3,7 +3,7 @@ import {
   CERTIFICATIONS,
   IMPACT_NUMBERS,
   SKILL_GROUPS,
-} from '../data/portfolioData';
+} from '../content/portfolioData';
 
 export function CredentialsAndNumbers() {
   const flatStackHighlights = SKILL_GROUPS.slice(0, 5)

@@ -12,7 +12,7 @@ import { ContactSection } from './components/ContactSection';
 import { CaseStudyView } from './components/CaseStudyView';
 import { AdminConsole } from './components/AdminConsole';
 import { Footer } from './components/Footer';
-import { PROFILE, PROJECTS } from './data/portfolioData';
+import { PROFILE, PROJECTS } from './content/portfolioData';
 
 type RouteState =
   | { view: 'home' }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowUpRight, ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
-import { PROFILE } from '../data/portfolioData';
+import { PROFILE } from '../content/portfolioData';
 import {
   ALLOWED_INQUIRY_TYPES,
   buildCalendarBookingUrl,

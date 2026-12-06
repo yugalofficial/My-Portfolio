@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { ArrowUpRight } from 'lucide-react';
-import { PROJECTS } from '../data/portfolioData';
+import { PROJECTS } from '../content/portfolioData';
 import type { ProjectCaseStudy } from '../types/portfolio';
 
 interface SelectedWorkProps {
