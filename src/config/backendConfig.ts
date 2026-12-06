@@ -10,7 +10,7 @@
  *    (or set `VITE_APPS_SCRIPT_URL` in your GitHub Actions / build environment variables).
  */
 
-export const APPS_SCRIPT_DEPLOYED_URL = '';
+export const APPS_SCRIPT_DEPLOYED_URL = 'https://script.google.com/macros/s/AKfycbyDrqm8-b6bDIZ32Iw84SY3JWDnIUSF4KAimJzcLpVXFKaM2FzWDIVOQY4q6S23yXCXtQ/exec';
 
 const STRICT_APPS_SCRIPT_PATTERN =
   /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/;
