@@ -37,6 +37,25 @@ jobs:
           VITE_APPS_SCRIPT_URL: ${{ vars.VITE_APPS_SCRIPT_URL }}
         run: npm run build
 
+      - name: Switch Pages source to GitHub Actions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method PUT "/repos/${{ github.repository }}/pages" -f build_type=workflow >/dev/null 2>&1 || true
+
+      - name: Wait if legacy Jekyll Pages deploy is running
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 15); do
+            ACTIVE=$(gh api "/repos/${{ github.repository }}/actions/runs?head_sha=${{ github.sha }}&per_page=20" \
+              --jq '[.workflow_runs[] | select(.name == "pages build and deployment" and (.status == "queued" or .status == "in_progress"))] | length' 2>/dev/null || echo 0)
+            if [ "${ACTIVE:-0}" = "0" ]; then
+              break
+            fi
+            sleep 3
+          done
+
       - name: Setup Pages
         uses: actions/configure-pages@v6
 
