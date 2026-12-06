@@ -1,85 +1,89 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Loader2, Lock, LogOut, Plus, Trash2 } from 'lucide-react';
-import { ALLOWED_INQUIRY_STATUSES, ALLOWED_LAB_CATEGORIES } from '../utils/portfolioLogic';
-import type {
-  AvailabilitySettings,
-  IdeaStage,
-  InquiryRecord,
-  InquiryStatus,
-  LabIdea,
-  NewsletterSubscriber,
-  SubmissionKind,
-} from '../types/portfolio';
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Loader2,
+  Lock,
+  LogOut,
+  Mail,
+  RefreshCw,
+  Search,
+  Send,
+  Trash2,
+} from 'lucide-react';
+import { ALLOWED_INQUIRY_STATUSES } from '../utils/portfolioLogic';
+import {
+  deleteAdminInquiry,
+  fetchAdminInquiries,
+  getAdminStatus,
+  loginAdmin,
+  logoutAdmin,
+  sendAdminCustomReply,
+  setupAdminPassword,
+  updateAdminInquiry,
+} from '../services/portfolioApi';
+import type { InquiryRecord, InquiryStatus, SubmissionKind } from '../types/portfolio';
 
 interface AdminConsoleProps {
   onBack: () => void;
-  onPortfolioStateChanged: () => void;
 }
 
-interface AdminDashboardData {
-  availability: AvailabilitySettings;
-  ideas: LabIdea[];
-  inquiries: InquiryRecord[];
-  subscribers?: NewsletterSubscriber[];
-}
-
-export function AdminConsole({ onBack, onPortfolioStateChanged }: AdminConsoleProps) {
+export function AdminConsole({ onBack }: AdminConsoleProps) {
   const [statusLoading, setStatusLoading] = useState(true);
-  const [kindFilter, setKindFilter] = useState<'all' | SubmissionKind>('all');
-  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const [backendMode, setBackendMode] = useState<
+    'google_apps_script' | 'local_express' | 'unconfigured'
+  >('local_express');
   const [needsBootstrap, setNeedsBootstrap] = useState(false);
+
+  // Session token stays strictly in React memory (never localStorage/sessionStorage)
   const [token, setToken] = useState<string | null>(null);
   const [passcode, setPasscode] = useState('');
   const [confirmPasscode, setConfirmPasscode] = useState('');
   const [authError, setAuthError] = useState('');
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
-  const [dashboard, setDashboard] = useState<AdminDashboardData | null>(null);
-  const [activeTab, setActiveTab] = useState<'inquiries' | 'ideas' | 'availability'>('inquiries');
+  const [inquiries, setInquiries] = useState<InquiryRecord[]>([]);
+  const [spreadsheetUrl, setSpreadsheetUrl] = useState<string | undefined>(undefined);
+  const [loadingInbox, setLoadingInbox] = useState(false);
+  const [kindFilter, setKindFilter] = useState<'all' | SubmissionKind>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [actionMessage, setActionMessage] = useState('');
 
-  // New Idea Form state
-  const [ideaTitle, setIdeaTitle] = useState('');
-  const [ideaCategory, setIdeaCategory] = useState<string>(ALLOWED_LAB_CATEGORIES[0]);
-  const [ideaStage, setIdeaStage] = useState<IdeaStage>('Concept Blueprint');
-  const [ideaProblem, setIdeaProblem] = useState('');
-  const [ideaSolution, setIdeaSolution] = useState('');
-  const [ideaUsers, setIdeaUsers] = useState('');
-  const [ideaApproach, setIdeaApproach] = useState('');
-  const [ideaFeatures, setIdeaFeatures] = useState('');
-  const [ideaUrl, setIdeaUrl] = useState('');
-
-  // Availability form state
-  const [availHeadline, setAvailHeadline] = useState('');
-  const [availLocation, setAvailLocation] = useState('');
-  const [availAccepting, setAvailAccepting] = useState(true);
+  // Custom email reply drawer state
+  const [replyTarget, setReplyTarget] = useState<InquiryRecord | null>(null);
+  const [replySubject, setReplySubject] = useState('');
+  const [replyBody, setReplyBody] = useState('');
+  const [sendingReply, setSendingReply] = useState(false);
 
   useEffect(() => {
-    fetch('/api/admin/status')
-      .then((res) => res.json())
-      .then((data) => {
-        setNeedsBootstrap(Boolean(data.needsBootstrap));
-      })
-      .catch(() => {
-        setAuthError('Could not connect to admin server status.');
+    getAdminStatus()
+      .then((res) => {
+        setBackendMode(res.mode);
+        setNeedsBootstrap(res.needsBootstrap);
+        if (!res.ok && res.error) {
+          setAuthError(res.error);
+        }
       })
       .finally(() => setStatusLoading(false));
   }, []);
 
-  async function loadDashboard(bearerToken: string) {
-    const res = await fetch('/api/admin/dashboard', {
-      headers: { Authorization: `Bearer ${bearerToken}` },
-    });
+  async function loadInbox(bearerToken: string) {
+    setLoadingInbox(true);
+    const res = await fetchAdminInquiries(bearerToken);
+    setLoadingInbox(false);
+
     if (!res.ok) {
-      setToken(null);
-      setAuthError('Session expired. Please sign in again.');
+      if (res.unauthorized) {
+        setToken(null);
+      }
+      setAuthError(res.error || 'Could not load inquiries.');
       return;
     }
-    const data = (await res.json()) as AdminDashboardData;
-    setDashboard(data);
-    setAvailHeadline(data.availability.headline);
-    setAvailLocation(data.availability.locationNote);
-    setAvailAccepting(data.availability.acceptingProjects);
+
+    setInquiries(res.inquiries);
+    setSpreadsheetUrl(res.spreadsheetUrl);
+    setBackendMode(res.mode);
   }
 
   async function handleBootstrap(e: React.FormEvent) {
@@ -94,237 +98,200 @@ export function AdminConsole({ onBack, onPortfolioStateChanged }: AdminConsolePr
       return;
     }
     setAuthSubmitting(true);
-    try {
-      const res = await fetch('/api/admin/bootstrap', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ passcode }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setAuthError(data.error || 'Could not save admin password.');
-        return;
-      }
-      setToken(data.token);
-      setNeedsBootstrap(false);
-      setPasscode('');
-      setConfirmPasscode('');
-      await loadDashboard(data.token);
-    } catch {
-      setAuthError('Network error while setting up admin access.');
-    } finally {
-      setAuthSubmitting(false);
+    const res = await setupAdminPassword(passcode);
+    setAuthSubmitting(false);
+
+    if (!res.ok || !res.token) {
+      setAuthError(res.error || 'Could not save admin password.');
+      return;
     }
+
+    setToken(res.token);
+    setNeedsBootstrap(false);
+    setPasscode('');
+    setConfirmPasscode('');
+    await loadInbox(res.token);
   }
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     setAuthError('');
     setAuthSubmitting(true);
-    try {
-      const res = await fetch('/api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ passcode }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setAuthError(data.error || 'Invalid credentials.');
-        return;
-      }
-      setToken(data.token);
-      setPasscode('');
-      await loadDashboard(data.token);
-    } catch {
-      setAuthError('Network error while signing in.');
-    } finally {
-      setAuthSubmitting(false);
+    const res = await loginAdmin(passcode);
+    setAuthSubmitting(false);
+
+    if (!res.ok || !res.token) {
+      setAuthError(res.error || 'Invalid credentials.');
+      return;
     }
+
+    setToken(res.token);
+    setPasscode('');
+    await loadInbox(res.token);
   }
 
   async function handleLogout() {
     if (token) {
-      await fetch('/api/admin/logout', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      }).catch(() => {});
+      await logoutAdmin(token);
     }
     setToken(null);
-    setDashboard(null);
-  }
-
-  async function handleUpdateInquiryStatus(id: string, status: InquiryStatus) {
-    if (!token) return;
-    const res = await fetch(`/api/admin/inquiries/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ status }),
-    });
-    if (res.ok) {
-      await loadDashboard(token);
-      setActionMessage(`Updated inquiry ${id} to ${status}.`);
-    }
-  }
-
-  async function handleSaveInquiryNote(id: string) {
-    if (!token) return;
-    const res = await fetch(`/api/admin/inquiries/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ adminNotes: noteDrafts[id] ?? '' }),
-    });
-    if (res.ok) {
-      await loadDashboard(token);
-      setActionMessage(`Saved internal notes for ${id}.`);
-    }
-  }
-
-  async function handleDeleteInquiry(id: string) {
-    if (!token) return;
-    const res = await fetch(`/api/admin/inquiries/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (res.ok) {
-      await loadDashboard(token);
-      setActionMessage(`Removed inquiry ${id}.`);
-    }
-  }
-
-  async function handleCreateIdea(e: React.FormEvent) {
-    e.preventDefault();
-    if (!token) return;
+    setInquiries([]);
+    setReplyTarget(null);
     setActionMessage('');
-    const keyFeatures = ideaFeatures
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean);
+  }
 
-    const res = await fetch('/api/admin/ideas', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        title: ideaTitle,
-        category: ideaCategory,
-        stage: ideaStage,
-        problem: ideaProblem,
-        solution: ideaSolution,
-        intendedUsers: ideaUsers,
-        engineeringApproach: ideaApproach,
-        keyFeatures,
-        prototypeUrl: ideaUrl,
-        published: true,
-      }),
+  async function handleUpdateStatus(id: string, status: InquiryStatus) {
+    if (!token) return;
+    const res = await updateAdminInquiry(token, id, { status });
+    if (res.ok) {
+      await loadInbox(token);
+      setActionMessage(`Updated ${id} to ${status}.`);
+    } else if (res.unauthorized) {
+      setToken(null);
+      setAuthError('Session expired. Please sign in again.');
+    }
+  }
+
+  async function handleSaveNote(id: string) {
+    if (!token) return;
+    const res = await updateAdminInquiry(token, id, { adminNotes: noteDrafts[id] ?? '' });
+    if (res.ok) {
+      await loadInbox(token);
+      setActionMessage(`Saved note for ${id}.`);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    if (!token) return;
+    const res = await deleteAdminInquiry(token, id);
+    if (res.ok) {
+      await loadInbox(token);
+      setActionMessage(`Deleted inquiry ${id}.`);
+    }
+  }
+
+  function openReplyComposer(inq: InquiryRecord) {
+    setReplyTarget(inq);
+    const defaultSubject =
+      inq.kind === 'hiring'
+        ? `Re: ${inq.inquiryType} — Yugal (AI Software Engineer)`
+        : `Re: ${inq.inquiryType} — Next Steps | Yugal`;
+    const defaultMessage =
+      inq.kind === 'hiring'
+        ? `Thank you for reaching out${inq.company ? ` from ${inq.company}` : ''}. I reviewed the role details and would be glad to connect for an introductory technical conversation.\n\nPlease let me know a convenient time slot (I have full overlap with IST, UK/EU, and US East mornings).`
+        : `Thank you for sharing your brief${inq.company ? ` for ${inq.company}` : ''}. I reviewed your requirements and have a clear path to prototype this cleanly.\n\nLet me know when works best for a quick 20-minute scoping call.`;
+    setReplySubject(defaultSubject);
+    setReplyBody(defaultMessage);
+  }
+
+  async function handleSendCustomReply(e: React.FormEvent) {
+    e.preventDefault();
+    if (!token || !replyTarget) return;
+    setSendingReply(true);
+    const res = await sendAdminCustomReply(token, {
+      id: replyTarget.id,
+      subject: replySubject,
+      message: replyBody,
     });
-    const data = await res.json();
+    setSendingReply(false);
+
     if (!res.ok) {
-      setActionMessage(data.error || 'Could not add experiment.');
+      setActionMessage(res.error || 'Could not send reply right now.');
       return;
     }
 
-    setIdeaTitle('');
-    setIdeaProblem('');
-    setIdeaSolution('');
-    setIdeaUsers('');
-    setIdeaApproach('');
-    setIdeaFeatures('');
-    setIdeaUrl('');
-    await loadDashboard(token);
-    onPortfolioStateChanged();
-    setActionMessage('Added new experiment to Yugal’s Lab.');
+    if (res.sentViaAppsScript) {
+      setActionMessage(
+        `Custom reply emailed to ${replyTarget.email} via Google Apps Script and marked CONTACTED.`
+      );
+    } else {
+      setActionMessage(
+        `Marked ${replyTarget.id} as CONTACTED locally. Connect your deployed code.gs URL to send emails directly from the Admin Panel.`
+      );
+    }
+
+    setReplyTarget(null);
+    await loadInbox(token);
   }
 
-  async function handleToggleIdeaPublish(idea: LabIdea) {
-    if (!token) return;
-    const res = await fetch(`/api/admin/ideas/${encodeURIComponent(idea.id)}`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ published: !idea.published }),
-    });
-    if (res.ok) {
-      await loadDashboard(token);
-      onPortfolioStateChanged();
+  const filteredInquiries = inquiries.filter((inq) => {
+    if (kindFilter !== 'all' && inq.kind !== kindFilter) return false;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      return (
+        inq.name.toLowerCase().includes(q) ||
+        inq.email.toLowerCase().includes(q) ||
+        inq.company.toLowerCase().includes(q) ||
+        inq.inquiryType.toLowerCase().includes(q) ||
+        inq.description.toLowerCase().includes(q) ||
+        inq.id.toLowerCase().includes(q)
+      );
     }
-  }
+    return true;
+  });
 
-  async function handleDeleteIdea(id: string) {
-    if (!token) return;
-    const res = await fetch(`/api/admin/ideas/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (res.ok) {
-      await loadDashboard(token);
-      onPortfolioStateChanged();
-    }
-  }
-
-  async function handleSaveAvailability(e: React.FormEvent) {
-    e.preventDefault();
-    if (!token) return;
-    const res = await fetch('/api/admin/availability', {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        headline: availHeadline,
-        locationNote: availLocation,
-        acceptingProjects: availAccepting,
-      }),
-    });
-    if (res.ok) {
-      await loadDashboard(token);
-      onPortfolioStateChanged();
-      setActionMessage('Availability status updated live on the portfolio.');
-    }
-  }
+  const hiringCount = inquiries.filter((i) => i.kind === 'hiring').length;
+  const projectCount = inquiries.filter((i) => i.kind === 'project' || i.kind === 'collaboration').length;
+  const newCount = inquiries.filter((i) => i.status === 'NEW').length;
 
   return (
-    <section className="mx-auto max-w-5xl px-6 py-12 lg:py-16">
+    <section className="mx-auto max-w-[1160px] px-5 py-12 sm:px-8 lg:px-10 lg:py-16">
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex min-h-[40px] items-center gap-2 text-sm font-medium text-[#A1A1B5] hover:text-white"
+        className="inline-flex min-h-[40px] items-center gap-2 text-xs font-medium uppercase tracking-[0.22em] text-[hsl(30,4%,58%)] transition-colors hover:text-[hsl(8,92%,62%)]"
       >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        <ArrowLeft className="h-4 w-4 text-[hsl(8,92%,62%)]" aria-hidden="true" />
         <span>Return to Portfolio</span>
       </button>
 
       {statusLoading ? (
-        <div className="mt-12 flex items-center gap-3 text-sm text-[#A1A1B5]">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          <span>Checking admin status...</span>
+        <div className="mt-12 flex items-center gap-3 text-sm text-[hsl(30,4%,58%)]">
+          <Loader2 className="h-4 w-4 animate-spin text-[hsl(8,92%,62%)]" aria-hidden="true" />
+          <span>Connecting to backend...</span>
+        </div>
+      ) : backendMode === 'unconfigured' ? (
+        <div className="mx-auto mt-10 max-w-xl border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,9%)] p-7 sm:p-9">
+          <p className="editorial-label">Google Apps Script Setup Required</p>
+          <h1 className="mt-3 font-display text-2xl font-bold text-[hsl(30,12%,94%)] sm:text-3xl">
+            Connect Your Deployed Web App URL
+          </h1>
+          <p className="mt-3 text-sm leading-relaxed text-[hsl(30,4%,58%)]">
+            This portfolio is ready for zero-server GitHub Pages hosting using Google Sheets +
+            Google Apps Script. To activate live email auto-replies and this Admin Panel:
+          </p>
+          <ol className="mt-5 list-decimal space-y-2.5 pl-5 text-sm leading-relaxed text-[hsl(30,12%,94%)]/85">
+            <li>
+              Open <span className="font-mono text-xs text-[hsl(8,92%,62%)]">script.google.com</span>{' '}
+              and paste <span className="font-mono text-xs">code.gs</span>.
+            </li>
+            <li>
+              Run the <span className="font-mono text-xs text-[hsl(8,92%,62%)]">setup</span>{' '}
+              function once to auto-create your Google Sheet database.
+            </li>
+            <li>
+              Deploy as a <strong>Web app</strong> (Execute as: Me · Access: Anyone) and paste the{' '}
+              <span className="font-mono text-xs">https://script.google.com/macros/s/.../exec</span>{' '}
+              URL into <span className="font-mono text-xs">src/config/backendConfig.ts</span>.
+            </li>
+          </ol>
         </div>
       ) : !token ? (
-        <div className="mx-auto mt-10 max-w-md rounded-2xl border border-white/[0.08] bg-[#0D0D15] p-7">
-          <div className="flex items-center gap-2.5 text-[#B9A7FF]">
+        <div className="mx-auto mt-10 max-w-md border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,9%)] p-7 sm:p-9">
+          <div className="flex items-center gap-2 text-[hsl(8,92%,62%)]">
             <Lock className="h-4 w-4" aria-hidden="true" />
-            <span className="font-mono text-xs">
-              {needsBootstrap ? 'First-Run Admin Setup' : 'Protected Admin Console'}
+            <span className="editorial-label">
+              {needsBootstrap ? 'First-Run Admin Setup' : 'Protected Admin Inbox'}
             </span>
           </div>
 
-          <h1 className="mt-3 font-display text-2xl font-semibold text-white">
-            {needsBootstrap ? 'Claim Admin Password' : 'Sign in to Admin Console'}
+          <h1 className="mt-4 font-display text-2xl font-bold tracking-[-0.02em] text-[hsl(30,12%,94%)] sm:text-3xl">
+            {needsBootstrap ? 'Claim Admin Password' : 'Sign in to Admin'}
           </h1>
-          <p className="mt-2 text-xs leading-relaxed text-[#9898AE]">
+          <p className="mt-2.5 text-sm font-light leading-relaxed text-[hsl(30,4%,58%)]">
             {needsBootstrap
-              ? 'No admin passcode is set yet. Choose a strong password (minimum 8 characters) to hash and lock access on the server.'
-              : 'Enter your server-verified admin passcode to manage inquiries, Ideas Lab entries, and availability.'}
+              ? 'Choose a strong password (minimum 8 characters). It is salted and hashed on the backend and never stored in frontend code.'
+              : 'Enter your backend-verified admin password to review HR & project inquiries and send direct custom replies.'}
           </p>
 
           <form
@@ -332,7 +299,10 @@ export function AdminConsole({ onBack, onPortfolioStateChanged }: AdminConsolePr
             className="mt-6 space-y-4"
           >
             <div>
-              <label htmlFor="admin-passcode" className="block text-xs font-medium text-[#D6D6E4]">
+              <label
+                htmlFor="admin-passcode"
+                className="block text-xs font-medium uppercase tracking-[0.16em] text-[hsl(30,4%,58%)]"
+              >
                 {needsBootstrap ? 'New Admin Password' : 'Admin Password'}
               </label>
               <input
@@ -342,7 +312,7 @@ export function AdminConsole({ onBack, onPortfolioStateChanged }: AdminConsolePr
                 minLength={needsBootstrap ? 8 : 1}
                 value={passcode}
                 onChange={(e) => setPasscode(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-white/12 bg-[#08080C] px-3.5 py-2.5 text-sm text-white focus:border-[#7C5CFF] focus:outline-none"
+                className="mt-2 w-full border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,6%)] px-3.5 py-2.5 text-sm text-[hsl(30,12%,94%)] focus:border-[hsl(8,92%,62%)] focus:outline-none"
               />
             </div>
 
@@ -350,7 +320,7 @@ export function AdminConsole({ onBack, onPortfolioStateChanged }: AdminConsolePr
               <div>
                 <label
                   htmlFor="admin-passcode-confirm"
-                  className="block text-xs font-medium text-[#D6D6E4]"
+                  className="block text-xs font-medium uppercase tracking-[0.16em] text-[hsl(30,4%,58%)]"
                 >
                   Confirm Password
                 </label>
@@ -361,7 +331,7 @@ export function AdminConsole({ onBack, onPortfolioStateChanged }: AdminConsolePr
                   minLength={8}
                   value={confirmPasscode}
                   onChange={(e) => setConfirmPasscode(e.target.value)}
-                  className="mt-1.5 w-full rounded-lg border border-white/12 bg-[#08080C] px-3.5 py-2.5 text-sm text-white focus:border-[#7C5CFF] focus:outline-none"
+                  className="mt-2 w-full border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,6%)] px-3.5 py-2.5 text-sm text-[hsl(30,12%,94%)] focus:border-[hsl(8,92%,62%)] focus:outline-none"
                 />
               </div>
             )}
@@ -369,7 +339,7 @@ export function AdminConsole({ onBack, onPortfolioStateChanged }: AdminConsolePr
             {authError && (
               <p
                 role="alert"
-                className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-200"
+                className="border border-[hsl(8,92%,62%)]/40 bg-[hsl(8,92%,62%)]/10 px-3.5 py-2.5 text-xs text-[hsl(8,92%,62%)]"
               >
                 {authError}
               </p>
@@ -378,391 +348,286 @@ export function AdminConsole({ onBack, onPortfolioStateChanged }: AdminConsolePr
             <button
               type="submit"
               disabled={authSubmitting}
-              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg bg-[#7C5CFF] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#6A48F5] disabled:opacity-60"
+              className="inline-flex min-h-[46px] w-full items-center justify-center rounded-full bg-[hsl(8,92%,62%)] px-6 py-2.5 text-xs font-medium uppercase tracking-[0.2em] text-[hsl(0,0%,6%)] transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {authSubmitting
                 ? 'Verifying...'
                 : needsBootstrap
-                  ? 'Save Password & Open Console'
+                  ? 'Save Password & Open Inbox'
                   : 'Sign In'}
             </button>
           </form>
         </div>
       ) : (
         <div className="mt-8">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-6">
+          {/* Header */}
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[hsl(0,0%,16%)] pb-6">
             <div>
-              <h1 className="font-display text-3xl font-semibold text-white">
-                Portfolio Admin Console
-              </h1>
-              <p className="mt-1 text-xs text-[#9898AE]">
-                Manage inquiries, Ideas Lab experiments, and public availability.
+              <p className="editorial-label">
+                {backendMode === 'google_apps_script'
+                  ? 'Google Sheets · Apps Script Backend'
+                  : 'Local Preview Backend'}
               </p>
+              <h1 className="mt-2 font-display text-3xl font-bold tracking-[-0.02em] text-[hsl(30,12%,94%)] sm:text-4xl">
+                Inquiries &amp; HR Inbox
+              </h1>
             </div>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-white/15 px-3.5 py-2 text-xs font-medium text-[#E4E4EE] hover:border-white/30"
-            >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Sign Out</span>
-            </button>
+
+            <div className="flex flex-wrap items-center gap-3">
+              {spreadsheetUrl && (
+                <a
+                  href={spreadsheetUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[hsl(0,0%,16%)] px-4 py-2 text-xs font-medium uppercase tracking-[0.16em] text-[hsl(30,12%,94%)] transition-colors hover:border-[hsl(8,92%,62%)]"
+                >
+                  <span>Open Sheet</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[hsl(8,92%,62%)]" aria-hidden="true" />
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => loadInbox(token)}
+                disabled={loadingInbox}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[hsl(0,0%,16%)] px-4 py-2 text-xs font-medium uppercase tracking-[0.16em] text-[hsl(30,12%,94%)] transition-colors hover:border-[hsl(8,92%,62%)]"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${loadingInbox ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>Refresh</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[hsl(0,0%,16%)] px-4 py-2 text-xs font-medium uppercase tracking-[0.16em] text-[hsl(30,4%,58%)] transition-colors hover:border-[hsl(8,92%,62%)] hover:text-[hsl(30,12%,94%)]"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Sign Out</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Summary Row */}
+          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {[
+              { label: 'Total Inquiries', value: inquiries.length },
+              { label: 'Unread / New', value: newCount },
+              { label: 'HR & Hiring', value: hiringCount },
+              { label: 'Projects & Builds', value: projectCount },
+            ].map((stat) => (
+              <div
+                key={stat.label}
+                className="border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,9%)] px-5 py-4"
+              >
+                <p className="font-display text-3xl font-extrabold text-[hsl(8,92%,62%)] tabular-nums">
+                  {stat.value}
+                </p>
+                <p className="mt-1 text-xs font-light text-[hsl(30,4%,58%)]">{stat.label}</p>
+              </div>
+            ))}
           </div>
 
           {actionMessage && (
             <p
               role="status"
-              className="mt-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200"
+              className="mt-5 border border-[hsl(8,92%,62%)]/40 bg-[hsl(0,0%,9%)] px-4 py-3 text-xs text-[hsl(30,12%,94%)]"
             >
               {actionMessage}
             </p>
           )}
 
-          {/* Admin Section Tabs */}
-          <div className="mt-6 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab('inquiries')}
-              className={`min-h-[40px] rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
-                activeTab === 'inquiries'
-                  ? 'bg-[#7C5CFF] text-white'
-                  : 'border border-white/10 text-[#A1A1B5] hover:text-white'
-              }`}
-            >
-              Inquiries ({dashboard?.inquiries.length ?? 0})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('ideas')}
-              className={`min-h-[40px] rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
-                activeTab === 'ideas'
-                  ? 'bg-[#7C5CFF] text-white'
-                  : 'border border-white/10 text-[#A1A1B5] hover:text-white'
-              }`}
-            >
-              Ideas Lab ({dashboard?.ideas.length ?? 0})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('availability')}
-              className={`min-h-[40px] rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
-                activeTab === 'availability'
-                  ? 'bg-[#7C5CFF] text-white'
-                  : 'border border-white/10 text-[#A1A1B5] hover:text-white'
-              }`}
-            >
-              Availability Settings
-            </button>
+          {/* Filter + Search Bar */}
+          <div className="mt-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Filter inquiries">
+              {(
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'hiring', label: 'HR & Hiring' },
+                  { id: 'project', label: 'Projects' },
+                  { id: 'collaboration', label: 'Collaboration' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setKindFilter(tab.id)}
+                  className={`min-h-[36px] rounded-full px-4 py-1.5 text-xs font-medium uppercase tracking-[0.16em] transition-colors ${
+                    kindFilter === tab.id
+                      ? 'bg-[hsl(8,92%,62%)] text-[hsl(0,0%,6%)]'
+                      : 'border border-[hsl(0,0%,16%)] text-[hsl(30,4%,58%)] hover:text-[hsl(30,12%,94%)]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative w-full sm:w-72">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[hsl(30,4%,58%)]"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search name, company, email..."
+                aria-label="Search inquiries"
+                className="w-full border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,9%)] py-2 pr-3 pl-9 text-xs text-[hsl(30,12%,94%)] placeholder-[hsl(30,4%,58%)]/60 focus:border-[hsl(8,92%,62%)] focus:outline-none"
+              />
+            </div>
           </div>
 
-          {/* Tab 1: Inquiries */}
-          {activeTab === 'inquiries' && (
-            <div className="mt-6 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter inquiries by type">
-                  {(['all', 'project', 'hiring', 'collaboration', 'meeting', 'contact'] as const).map(
-                    (kind) => (
-                      <button
-                        key={kind}
-                        type="button"
-                        onClick={() => setKindFilter(kind)}
-                        className={`min-h-[34px] rounded-lg border px-3 py-1 text-xs font-medium capitalize transition-colors ${
-                          kindFilter === kind
-                            ? 'border-[#9B7BFF] bg-[#9B7BFF]/15 text-white'
-                            : 'border-white/10 bg-[#111319] text-[#9296A3] hover:text-white'
-                        }`}
-                      >
-                        {kind}
-                      </button>
-                    )
-                  )}
+          {/* Custom Reply Modal / Drawer */}
+          {replyTarget && (
+            <div className="mt-6 border border-[hsl(8,92%,62%)] bg-[hsl(0,0%,9%)] p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="editorial-label">Send Professional Custom Reply</p>
+                  <p className="mt-1 text-sm text-[hsl(30,12%,94%)]">
+                    To: <strong>{replyTarget.name}</strong> ({replyTarget.email})
+                  </p>
                 </div>
-                <p className="font-mono text-xs text-[#9296A3] tabular-nums">
-                  Subscribers: {dashboard?.subscribers?.length ?? 0}
-                </p>
+                <button
+                  type="button"
+                  onClick={() => setReplyTarget(null)}
+                  className="text-xs uppercase tracking-[0.16em] text-[hsl(30,4%,58%)] hover:text-[hsl(30,12%,94%)]"
+                >
+                  Cancel
+                </button>
               </div>
 
-              {!dashboard ||
-              dashboard.inquiries.filter((i) => kindFilter === 'all' || i.kind === kindFilter)
-                .length === 0 ? (
-                <div className="rounded-xl border border-white/[0.08] bg-[#111319] p-8 text-center text-sm text-[#9296A3]">
-                  No inquiries matching this filter yet.
+              <form onSubmit={handleSendCustomReply} className="mt-4 space-y-3">
+                <input
+                  type="text"
+                  required
+                  value={replySubject}
+                  onChange={(e) => setReplySubject(e.target.value)}
+                  placeholder="Email subject"
+                  aria-label="Reply subject"
+                  className="w-full border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,6%)] px-3.5 py-2.5 text-sm text-[hsl(30,12%,94%)] focus:border-[hsl(8,92%,62%)] focus:outline-none"
+                />
+                <textarea
+                  rows={5}
+                  required
+                  value={replyBody}
+                  onChange={(e) => setReplyBody(e.target.value)}
+                  placeholder="Write your personalized reply..."
+                  aria-label="Reply message"
+                  className="w-full border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,6%)] px-3.5 py-2.5 text-sm text-[hsl(30,12%,94%)] focus:border-[hsl(8,92%,62%)] focus:outline-none"
+                />
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="submit"
+                    disabled={sendingReply}
+                    className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[hsl(8,92%,62%)] px-6 py-2 text-xs font-medium uppercase tracking-[0.18em] text-[hsl(0,0%,6%)] transition-opacity hover:opacity-90 disabled:opacity-60"
+                  >
+                    <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{sendingReply ? 'Sending...' : 'Send Reply & Mark Contacted'}</span>
+                  </button>
+                  <a
+                    href={`mailto:${replyTarget.email}?subject=${encodeURIComponent(replySubject)}&body=${encodeURIComponent(replyBody)}`}
+                    className="text-xs uppercase tracking-[0.16em] text-[hsl(30,4%,58%)] underline underline-offset-4 hover:text-[hsl(30,12%,94%)]"
+                  >
+                    Or open in Mail client
+                  </a>
                 </div>
-              ) : (
-                dashboard.inquiries
-                  .filter((i) => kindFilter === 'all' || i.kind === kindFilter)
-                  .map((inq) => (
-                    <div
-                      key={inq.id}
-                      className="rounded-xl border border-white/[0.08] bg-[#111319] p-5"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-4">
-                        <div>
-                          <p className="font-mono text-xs text-[#9296A3] tabular-nums">
-                            {inq.id} · {inq.kind.toUpperCase()} · {inq.inquiryType} · {inq.status} ·{' '}
-                            {inq.syncStatus} · {new Date(inq.createdAt).toLocaleString()}
-                          </p>
-                          <h2 className="mt-1 font-display text-lg font-semibold text-white">
-                            {inq.name}{' '}
-                            <span className="font-sans text-xs font-normal text-[#9296A3]">
-                              ({inq.email}
-                              {inq.company ? ` · ${inq.company}` : ''})
-                            </span>
-                          </h2>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <select
-                            aria-label={`Update status for ${inq.name}`}
-                            value={inq.status}
-                            onChange={(e) =>
-                              handleUpdateInquiryStatus(inq.id, e.target.value as InquiryStatus)
-                            }
-                            className="rounded-lg border border-white/15 bg-[#090A0D] px-2.5 py-1.5 text-xs text-white"
-                          >
-                            {ALLOWED_INQUIRY_STATUSES.map((st) => (
-                              <option key={st} value={st}>
-                                {st}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            aria-label={`Delete inquiry from ${inq.name}`}
-                            onClick={() => handleDeleteInquiry(inq.id)}
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-[#9296A3] hover:border-rose-500/40 hover:text-rose-300"
-                          >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <p className="mt-3 text-sm leading-relaxed text-[#D0D0E0]">
-                        {inq.description}
-                      </p>
-
-                      {(inq.budget || inq.timeline || (inq.metadata && Object.keys(inq.metadata).length > 0)) && (
-                        <p className="mt-3 font-mono text-xs text-[#9296A3]">
-                          {[
-                            inq.budget ? `Budget: ${inq.budget}` : '',
-                            inq.timeline ? `Timeline: ${inq.timeline}` : '',
-                            ...Object.entries(inq.metadata ?? {}).map(([k, v]) => `${k}: ${v}`),
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </p>
-                      )}
-
-                      <div className="mt-4 flex flex-col gap-2 border-t border-white/[0.06] pt-3 sm:flex-row">
-                        <input
-                          type="text"
-                          aria-label={`Internal admin notes for ${inq.id}`}
-                          value={noteDrafts[inq.id] ?? inq.adminNotes ?? ''}
-                          onChange={(e) =>
-                            setNoteDrafts((prev) => ({ ...prev, [inq.id]: e.target.value }))
-                          }
-                          placeholder="Add internal review notes..."
-                          className="flex-1 rounded-lg border border-white/10 bg-[#090A0D] px-3 py-1.5 text-xs text-white placeholder-[#686D7C]"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleSaveInquiryNote(inq.id)}
-                          className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-[#E4E4EE] hover:border-[#9B7BFF] hover:text-white"
-                        >
-                          Save Note
-                        </button>
-                      </div>
-                    </div>
-                  ))
-              )}
+              </form>
             </div>
           )}
 
-          {/* Tab 2: Manage Ideas Lab */}
-          {activeTab === 'ideas' && (
-            <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-12">
-              <form
-                onSubmit={handleCreateIdea}
-                className="space-y-3 rounded-xl border border-white/[0.08] bg-[#0D0D15] p-5 lg:col-span-5"
-              >
-                <h2 className="font-display text-lg font-semibold text-white">
-                  Add New Experiment
-                </h2>
-                <input
-                  type="text"
-                  required
-                  value={ideaTitle}
-                  onChange={(e) => setIdeaTitle(e.target.value)}
-                  placeholder="Experiment title"
-                  className="w-full rounded-lg border border-white/12 bg-[#08080C] px-3 py-2 text-sm text-white"
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    value={ideaCategory}
-                    onChange={(e) => setIdeaCategory(e.target.value)}
-                    className="rounded-lg border border-white/12 bg-[#08080C] px-2.5 py-2 text-xs text-white"
-                  >
-                    {ALLOWED_LAB_CATEGORIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={ideaStage}
-                    onChange={(e) => setIdeaStage(e.target.value as IdeaStage)}
-                    className="rounded-lg border border-white/12 bg-[#08080C] px-2.5 py-2 text-xs text-white"
-                  >
-                    <option value="Concept Blueprint">Concept Blueprint</option>
-                    <option value="Early Prototype">Early Prototype</option>
-                    <option value="Technical Exploration">Technical Exploration</option>
-                  </select>
-                </div>
-                <textarea
-                  rows={2}
-                  required
-                  value={ideaProblem}
-                  onChange={(e) => setIdeaProblem(e.target.value)}
-                  placeholder="Problem being addressed"
-                  className="w-full rounded-lg border border-white/12 bg-[#08080C] px-3 py-2 text-xs text-white"
-                />
-                <textarea
-                  rows={2}
-                  required
-                  value={ideaSolution}
-                  onChange={(e) => setIdeaSolution(e.target.value)}
-                  placeholder="Proposed solution"
-                  className="w-full rounded-lg border border-white/12 bg-[#08080C] px-3 py-2 text-xs text-white"
-                />
-                <input
-                  type="text"
-                  value={ideaUsers}
-                  onChange={(e) => setIdeaUsers(e.target.value)}
-                  placeholder="Intended users"
-                  className="w-full rounded-lg border border-white/12 bg-[#08080C] px-3 py-2 text-xs text-white"
-                />
-                <input
-                  type="text"
-                  value={ideaApproach}
-                  onChange={(e) => setIdeaApproach(e.target.value)}
-                  placeholder="AI or engineering approach"
-                  className="w-full rounded-lg border border-white/12 bg-[#08080C] px-3 py-2 text-xs text-white"
-                />
-                <textarea
-                  rows={2}
-                  value={ideaFeatures}
-                  onChange={(e) => setIdeaFeatures(e.target.value)}
-                  placeholder="Key features (one per line)"
-                  className="w-full rounded-lg border border-white/12 bg-[#08080C] px-3 py-2 text-xs text-white"
-                />
-                <input
-                  type="url"
-                  value={ideaUrl}
-                  onChange={(e) => setIdeaUrl(e.target.value)}
-                  placeholder="Optional prototype URL (https://...)"
-                  className="w-full rounded-lg border border-white/12 bg-[#08080C] px-3 py-2 text-xs text-white"
-                />
-                <button
-                  type="submit"
-                  className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-[#7C5CFF] px-4 py-2 text-xs font-semibold text-white hover:bg-[#6A48F5]"
+          {/* Inquiries List */}
+          <div className="mt-6 space-y-4">
+            {filteredInquiries.length === 0 ? (
+              <div className="border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,9%)] p-10 text-center text-sm font-light text-[hsl(30,4%,58%)]">
+                No inquiries recorded yet. Submissions from the portfolio contact form will appear
+                here automatically.
+              </div>
+            ) : (
+              filteredInquiries.map((inq) => (
+                <article
+                  key={inq.id}
+                  className="border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,9%)] p-6"
                 >
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span>Publish Experiment</span>
-                </button>
-              </form>
-
-              <div className="space-y-3 lg:col-span-7">
-                {dashboard?.ideas.map((idea) => (
-                  <div
-                    key={idea.id}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/[0.08] bg-[#0D0D15] p-4"
-                  >
+                  <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
-                      <p className="font-mono text-[11px] text-[#9898AE]">
-                        {idea.category} · {idea.stage} · {idea.published ? 'Published' : 'Draft'}
+                      <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[hsl(8,92%,62%)] tabular-nums">
+                        {inq.id} · {inq.kind} · {inq.inquiryType} ·{' '}
+                        {new Date(inq.createdAt).toLocaleString()}
                       </p>
-                      <p className="mt-1 text-sm font-semibold text-white">{idea.title}</p>
+                      <h2 className="mt-1.5 font-display text-xl font-semibold text-[hsl(30,12%,94%)]">
+                        {inq.name}{' '}
+                        <span className="font-sans text-xs font-light text-[hsl(30,4%,58%)]">
+                          ({inq.email}
+                          {inq.company ? ` · ${inq.company}` : ''})
+                        </span>
+                      </h2>
                     </div>
-                    <div className="flex items-center gap-2">
+
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => handleToggleIdeaPublish(idea)}
-                        className="rounded-lg border border-white/15 px-3 py-1.5 text-xs text-[#D6D6E4] hover:text-white"
+                        onClick={() => openReplyComposer(inq)}
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[hsl(8,92%,62%)] px-4 py-1.5 text-[11px] font-medium uppercase tracking-[0.16em] text-[hsl(0,0%,6%)] transition-opacity hover:opacity-90"
                       >
-                        {idea.published ? 'Unpublish' : 'Publish'}
+                        <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Reply</span>
                       </button>
+
+                      <select
+                        aria-label={`Update status for ${inq.name}`}
+                        value={inq.status}
+                        onChange={(e) =>
+                          handleUpdateStatus(inq.id, e.target.value as InquiryStatus)
+                        }
+                        className="min-h-[36px] border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,6%)] px-3 py-1.5 text-xs text-[hsl(30,12%,94%)]"
+                      >
+                        {ALLOWED_INQUIRY_STATUSES.map((st) => (
+                          <option key={st} value={st}>
+                            {st}
+                          </option>
+                        ))}
+                      </select>
+
                       <button
                         type="button"
-                        aria-label={`Delete experiment ${idea.title}`}
-                        onClick={() => handleDeleteIdea(idea.id)}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-[#9898AE] hover:border-rose-500/40 hover:text-rose-300"
+                        aria-label={`Delete inquiry from ${inq.name}`}
+                        onClick={() => handleDelete(inq.id)}
+                        className="inline-flex h-9 w-9 items-center justify-center border border-[hsl(0,0%,16%)] text-[hsl(30,4%,58%)] transition-colors hover:border-[hsl(8,92%,62%)] hover:text-[hsl(8,92%,62%)]"
                       >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
 
-          {/* Tab 3: Availability Settings */}
-          {activeTab === 'availability' && (
-            <form
-              onSubmit={handleSaveAvailability}
-              className="mt-6 max-w-xl space-y-4 rounded-xl border border-white/[0.08] bg-[#0D0D15] p-6"
-            >
-              <h2 className="font-display text-lg font-semibold text-white">
-                Public Availability Banner
-              </h2>
-              <div>
-                <label
-                  htmlFor="avail-headline"
-                  className="block text-xs font-medium text-[#D6D6E4]"
-                >
-                  Availability Statement
-                </label>
-                <input
-                  id="avail-headline"
-                  type="text"
-                  required
-                  value={availHeadline}
-                  onChange={(e) => setAvailHeadline(e.target.value)}
-                  className="mt-1.5 w-full rounded-lg border border-white/12 bg-[#08080C] px-3.5 py-2.5 text-sm text-white"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="avail-location"
-                  className="block text-xs font-medium text-[#D6D6E4]"
-                >
-                  Location &amp; Remote Scope
-                </label>
-                <input
-                  id="avail-location"
-                  type="text"
-                  value={availLocation}
-                  onChange={(e) => setAvailLocation(e.target.value)}
-                  className="mt-1.5 w-full rounded-lg border border-white/12 bg-[#08080C] px-3.5 py-2.5 text-sm text-white"
-                />
-              </div>
-              <label className="flex items-center gap-2.5 text-sm text-[#D6D6E4]">
-                <input
-                  type="checkbox"
-                  checked={availAccepting}
-                  onChange={(e) => setAvailAccepting(e.target.checked)}
-                  className="h-4 w-4 rounded accent-[#7C5CFF]"
-                />
-                <span>Currently accepting new projects, remote roles, or consultations</span>
-              </label>
-              <button
-                type="submit"
-                className="inline-flex min-h-[42px] items-center justify-center rounded-lg bg-[#7C5CFF] px-5 py-2 text-xs font-semibold text-white hover:bg-[#6A48F5]"
-              >
-                Save Availability
-              </button>
-            </form>
-          )}
+                  <p className="mt-4 text-sm font-light leading-[1.75] text-[hsl(30,12%,94%)]/90 whitespace-pre-line">
+                    {inq.description}
+                  </p>
+
+                  <div className="mt-5 flex flex-col gap-2 border-t border-[hsl(0,0%,16%)] pt-4 sm:flex-row">
+                    <input
+                      type="text"
+                      aria-label={`Internal admin notes for ${inq.id}`}
+                      value={noteDrafts[inq.id] ?? inq.adminNotes ?? ''}
+                      onChange={(e) =>
+                        setNoteDrafts((prev) => ({ ...prev, [inq.id]: e.target.value }))
+                      }
+                      placeholder="Add internal review notes..."
+                      className="flex-1 border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,6%)] px-3 py-2 text-xs text-[hsl(30,12%,94%)] placeholder-[hsl(30,4%,58%)]/60 focus:border-[hsl(8,92%,62%)] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleSaveNote(inq.id)}
+                      className="min-h-[36px] border border-[hsl(0,0%,16%)] px-4 py-1.5 text-xs font-medium uppercase tracking-[0.16em] text-[hsl(30,12%,94%)] transition-colors hover:border-[hsl(8,92%,62%)]"
+                    >
+                      Save Note
+                    </button>
+                  </div>
+                </article>
+              ))
+            )}
+          </div>
         </div>
       )}
     </section>

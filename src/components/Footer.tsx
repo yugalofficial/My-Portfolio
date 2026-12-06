@@ -31,6 +31,13 @@ export function Footer({ onOpenAdmin, onNavigateHome }: FooterProps) {
             {PROFILE.email}
           </a>
           <a
+            href={PROFILE.resumeUrl}
+            download={PROFILE.resumeFilename}
+            className="transition-colors hover:text-[hsl(30,12%,94%)]"
+          >
+            Resume
+          </a>
+          <a
             href={PROFILE.linkedin}
             target="_blank"
             rel="noopener noreferrer"

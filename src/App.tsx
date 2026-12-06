@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Component, type ErrorInfo, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { CoralCursor } from './components/CoralCursor';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
@@ -12,12 +12,56 @@ import { ContactSection } from './components/ContactSection';
 import { CaseStudyView } from './components/CaseStudyView';
 import { AdminConsole } from './components/AdminConsole';
 import { Footer } from './components/Footer';
-import { PROJECTS } from './data/portfolioData';
+import { PROFILE, PROJECTS } from './data/portfolioData';
 
 type RouteState =
   | { view: 'home' }
   | { view: 'case-study'; slug: string }
   | { view: 'admin' };
+
+class PortfolioErrorBoundary extends Component<
+  { children: ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { children: ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  componentDidCatch(_error: Error, _info: ErrorInfo) {
+    // Prevents white blank screens in production deployments
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex min-h-screen flex-col items-center justify-center bg-[hsl(0,0%,6%)] px-6 text-center text-[hsl(30,12%,94%)]">
+          <p className="editorial-label">YUGAL · AI SOFTWARE ENGINEER</p>
+          <h1 className="mt-4 font-display text-3xl font-bold">Something interrupted the view.</h1>
+          <p className="mt-3 max-w-md text-sm font-light text-[hsl(30,4%,58%)]">
+            Reload the page or reach out directly at{' '}
+            <a href={`mailto:${PROFILE.email}`} className="text-[hsl(8,92%,62%)] underline">
+              {PROFILE.email}
+            </a>
+            .
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-6 rounded-full bg-[hsl(8,92%,62%)] px-6 py-2.5 text-xs font-medium uppercase tracking-[0.2em] text-[hsl(0,0%,6%)]"
+          >
+            Reload Portfolio
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function parseHashRoute(hash: string): RouteState {
   const cleaned = hash.replace(/^#\/?/, '').trim();
@@ -52,7 +96,7 @@ export default function App() {
         ? `${proj.shortTitle} Case Study — Yugal`
         : 'Case Study — Yugal';
     } else if (route.view === 'admin') {
-      document.title = 'Admin Console — Yugal';
+      document.title = 'Admin Inbox — Yugal';
     } else {
       document.title = 'Yugal — AI Engineer, Product Builder & Full-Stack Developer';
     }
@@ -102,46 +146,45 @@ export default function App() {
       : null;
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[hsl(0,0%,6%)] text-[hsl(30,12%,94%)]">
-      <CoralCursor />
-      <Navbar activeView={route.view} onNavigateHome={navigateHome} />
+    <PortfolioErrorBoundary>
+      <div className="min-h-screen overflow-x-clip bg-[hsl(0,0%,6%)] text-[hsl(30,12%,94%)]">
+        <CoralCursor />
+        <Navbar activeView={route.view} onNavigateHome={navigateHome} />
 
-      <main>
-        {route.view === 'home' && (
-          <>
-            <HeroSection />
-            <LogoMarquee />
-            <WhatIDoSection onNavigateSection={navigateHome} />
-            <SystemsRowsSection onOpenCaseStudy={openCaseStudy} />
-            <SelectedWork onOpenCaseStudy={openCaseStudy} />
-            <CredentialsAndNumbers />
-            <AboutAndSkills />
-            <ContactSection presetInquiryType={presetInquiryType} />
-          </>
-        )}
+        <main>
+          {route.view === 'home' && (
+            <>
+              <HeroSection />
+              <LogoMarquee />
+              <WhatIDoSection onNavigateSection={navigateHome} />
+              <SystemsRowsSection onOpenCaseStudy={openCaseStudy} />
+              <SelectedWork onOpenCaseStudy={openCaseStudy} />
+              <CredentialsAndNumbers />
+              <AboutAndSkills />
+              <ContactSection presetInquiryType={presetInquiryType} />
+            </>
+          )}
 
-        {route.view === 'case-study' && activeProject && (
-          <div className="pt-20">
-            <CaseStudyView
-              project={activeProject}
-              onBack={() => navigateHome('work')}
-              onSelectProject={openCaseStudy}
-              onStartProject={jumpToContact}
-            />
-          </div>
-        )}
+          {route.view === 'case-study' && activeProject && (
+            <div className="pt-20">
+              <CaseStudyView
+                project={activeProject}
+                onBack={() => navigateHome('work')}
+                onSelectProject={openCaseStudy}
+                onStartProject={jumpToContact}
+              />
+            </div>
+          )}
 
-        {route.view === 'admin' && (
-          <div className="pt-20">
-            <AdminConsole
-              onBack={() => navigateHome('top')}
-              onPortfolioStateChanged={() => {}}
-            />
-          </div>
-        )}
-      </main>
+          {route.view === 'admin' && (
+            <div className="pt-20">
+              <AdminConsole onBack={() => navigateHome('top')} />
+            </div>
+          )}
+        </main>
 
-      <Footer onOpenAdmin={openAdmin} onNavigateHome={navigateHome} />
-    </div>
+        <Footer onOpenAdmin={openAdmin} onNavigateHome={navigateHome} />
+      </div>
+    </PortfolioErrorBoundary>
   );
 }

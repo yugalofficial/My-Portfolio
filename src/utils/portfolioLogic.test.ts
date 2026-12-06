@@ -223,3 +223,32 @@ test('getGlobalTimeZones formats deterministic IST, UK, and US East overlap slot
   assert.equal(slots[2].zoneLabel, 'ET');
   assert.equal(slots[2].formattedTime, '7:00 AM');
 });
+
+test('isValidAppsScriptUrl strictly accepts HTTPS Google Apps Script Web App exec URLs only', async () => {
+  const { isValidAppsScriptUrl } = await import('../config/backendConfig');
+  assert.equal(
+    isValidAppsScriptUrl('https://script.google.com/macros/s/AKfycbx1234567890abcdefghij/exec'),
+    true
+  );
+  assert.equal(
+    isValidAppsScriptUrl('http://script.google.com/macros/s/AKfycbx1234567890abcdefghij/exec'),
+    false
+  );
+  assert.equal(isValidAppsScriptUrl('https://evil.example.com/macros/s/AKfycbx1234567890abcdefghij/exec'), false);
+  assert.equal(isValidAppsScriptUrl('http://127.0.0.1:3000/api/inquiries'), false);
+  assert.equal(isValidAppsScriptUrl('javascript:alert(1)'), false);
+  assert.equal(isValidAppsScriptUrl(''), false);
+});
+
+test('resolvePublicAsset generates GitHub Pages-safe relative asset paths', async () => {
+  const { resolvePublicAsset } = await import('../config/backendConfig');
+  assert.equal(
+    resolvePublicAsset('/assets/aistudio/Yugal_Ai_Resume_ec81b4a5.pdf'),
+    './assets/aistudio/Yugal_Ai_Resume_ec81b4a5.pdf'
+  );
+  assert.equal(
+    resolvePublicAsset('assets/aistudio/file_00000000d7408211bc95b74ef9cd710e_185787fd.png'),
+    './assets/aistudio/file_00000000d7408211bc95b74ef9cd710e_185787fd.png'
+  );
+});
+

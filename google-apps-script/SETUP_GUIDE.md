@@ -1,49 +1,22 @@
-# Google Apps Script + Google Sheets Backend Setup Guide
+# Yugal Portfolio — Google Apps Script & GitHub Pages Deployment Guide
 
-This directory contains the complete, production-ready Google Apps Script backend for **Yugal's Portfolio**. It initializes a 9-sheet Google Sheets database automatically, validates public submissions with formula-injection and concurrency protection (`LockService`), and dispatches responsive HTML + plain-text emails through `MailApp`.
+## 1. Deploy the Complete Google Sheets Backend (`code.gs`)
+1. Open **https://script.google.com** and click **New project**.
+2. Delete the starter code, copy the entire `/code.gs` file from the project root, paste it into `Code.gs`, and press **Ctrl+S / Cmd+S**.
+3. In the top toolbar dropdown, select **`setup`** and click **Run**.
+   - Approve Google Sheets & Mail permissions when prompted.
+   - `setup()` automatically creates **"Yugal Portfolio — Backend Database"** with 3 formatted sheets (`INQUIRIES`, `ADMIN_CONFIG`, `SYSTEM_LOGS`) and prints your Google Sheet URL in the Execution Log.
+4. Click **Deploy -> New deployment**.
+   - Select type: **Web app**
+   - Execute as: **Me**
+   - Who has access: **Anyone**
+   - Click **Deploy** and copy the Web App URL (`https://script.google.com/macros/s/.../exec`).
 
-## Security Architecture
+## 2. Connect the Deployed URL to Your Frontend
+- Either paste the URL into `APPS_SCRIPT_DEPLOYED_URL` inside `src/config/backendConfig.ts`, **or** set `VITE_APPS_SCRIPT_URL` in your GitHub Actions / build environment.
+- Security note: Only strict `https://script.google.com/macros/s/.../exec` URLs are accepted by the frontend validator. Admin passwords are never stored in frontend code or `localStorage`; they are salted and SHA-256 hashed in Google Apps Script `ScriptProperties`.
 
-- **Server-Side Relay (No `no-cors` shortcuts)**: The React frontend sends validated JSON to the Express backend (`/api/inquiries` and `/api/newsletter/subscribe`), which persists locally and relays server-to-server to your deployed Google Apps Script Web App URL configured via `APPS_SCRIPT_URL`.
-- **Zero Secrets in Frontend JS**: `APPS_SCRIPT_URL`, `OWNER_EMAIL`, and `SPREADSHEET_ID` never appear in browser bundles.
-- **Separated Public vs Admin Operations**: `doPost()` strictly accepts approved public submission actions (`contact`, `project`, `hiring`, `collaboration`, `meeting`, `newsletter_subscribe`, `newsletter_unsubscribe`). Admin functions (`initializePortfolioDatabase`, `getAdminInquirySummary`, `updateInquiryStatus`, `getSystemHealth`, `createDailyMaintenanceTrigger`) run exclusively as the authenticated owner inside Apps Script or the Google Sheets **Yugal Portfolio Admin** menu.
-
-## 10-Step One-Time Initialization & Deployment
-
-1. **Create Apps Script Project**: Open [script.google.com](https://script.google.com) signed into your Google account and click **New Project**. Name it `Yugal Portfolio Backend`.
-2. **Copy Source Files**: Add the following script files to the project:
-   - `Code.gs`
-   - `Database.gs`
-   - `Submissions.gs`
-   - `EmailTemplates.gs`
-   - Enable *Project Settings → Show "appsscript.json" manifest file in editor* and paste `appsscript.json`.
-3. **Configure Script Properties**: Go to **Project Settings → Script Properties** and add:
-   - `OWNER_EMAIL` = `yugalna28@gmail.com`
-   - `SITE_NAME` = `Yugal — AI Engineer & Product Builder`
-   - `SITE_URL` = your live portfolio URL (e.g., `https://yugal.dev`)
-   - `EMAIL_SENDER_NAME` = `Yugal`
-   - `ADMIN_NOTIFICATION_ENABLED` = `true`
-   - *(Leave `SPREADSHEET_ID` empty on first run—`initializePortfolioDatabase()` creates the spreadsheet and stores its ID automatically.)*
-4. **Run `initializePortfolioDatabase()`**: Open `Database.gs`, select `initializePortfolioDatabase` from the toolbar, and click **Run**.
-5. **Approve Google Permissions**: Complete the Google authorization prompt for Spreadsheets, MailApp, and time-driven triggers.
-6. **Confirm All 9 Sheets**: Check the Execution Log for the JSON initialization report and open the returned `spreadsheetUrl`. Verify all 9 sheets exist with styled frozen headers:
-   - `CONTACT_INQUIRIES`
-   - `PROJECT_INQUIRIES`
-   - `HIRING_INQUIRIES`
-   - `COLLABORATIONS`
-   - `MEETING_REQUESTS`
-   - `NEWSLETTER_SUBSCRIBERS`
-   - `PORTFOLIO_CONFIG`
-   - `EMAIL_LOGS`
-   - `SYSTEM_LOGS`
-7. **Deploy as Web App**: Click **Deploy → New deployment → Web app**:
-   - **Execute as**: `Me`
-   - **Who has access**: `Anyone` *(required so the Express backend proxy can POST validated submissions without OAuth browser redirects; admin functions are never exposed on `doPost`)*.
-   - Copy the resulting `https://script.google.com/macros/s/.../exec` URL.
-8. **Connect Portfolio Server**: Set `APPS_SCRIPT_URL="https://script.google.com/macros/s/.../exec"` in your hosting environment / Secrets panel and restart the server.
-9. **Run Health Check**: Visit `/api/health` on your portfolio backend and verify `appsScriptConfigured: true` and `appsScriptReachable: true`.
-10. **Verify End-to-End Flow**: Submit a test inquiry from the Contact section on your portfolio, confirm the returned reference ID appears in the corresponding Google Sheet, and verify both owner notification and visitor confirmation emails appear in `EMAIL_LOGS`.
-
-## Optional Daily Maintenance Trigger
-
-In Apps Script, run `createDailyMaintenanceTrigger()` once (or click **Yugal Portfolio Admin → Install Daily Maintenance Trigger** inside your Google Sheet) to log daily sheet and email quota health into `SYSTEM_LOGS`.
+## 3. Deploy to GitHub Pages (No White Blank Screen)
+1. Run `npm run build` — Vite outputs `dist/` with relative `./` asset paths (`base: './'`) and `.nojekyll` automatically included.
+2. Publish the `dist/` folder to GitHub Pages (via `gh-pages` branch or GitHub Actions Pages artifact).
+3. Open your live site -> scroll to the footer -> click **Admin** -> claim your strong Admin Password on first run.

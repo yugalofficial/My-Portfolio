@@ -70,7 +70,7 @@ export function AboutAndSkills() {
             <div className="mt-10 border-t border-[hsl(0,0%,16%)] pt-7">
               <a
                 href={PROFILE.resumeUrl}
-                download="Yugal_AI_Engineer_Resume.pdf"
+                download={PROFILE.resumeFilename}
                 className="group inline-flex min-h-[44px] items-center gap-2.5 text-sm font-medium text-[hsl(30,12%,94%)] underline decoration-[hsl(8,92%,62%)] underline-offset-8 transition-colors hover:text-[hsl(8,92%,62%)]"
               >
                 <ArrowDownToLine className="h-4 w-4 text-[hsl(8,92%,62%)]" aria-hidden="true" />

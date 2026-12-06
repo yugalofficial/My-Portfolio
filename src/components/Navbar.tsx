@@ -181,7 +181,7 @@ export function Navbar({ activeView, onNavigateHome }: NavbarProps) {
               </a>
               <a
                 href={PROFILE.resumeUrl}
-                download="Yugal_AI_Engineer_Resume.pdf"
+                download={PROFILE.resumeFilename}
                 className="inline-flex min-h-[46px] w-full items-center justify-center rounded-full border border-[hsl(0,0%,16%)] px-6 py-3 text-xs font-medium uppercase tracking-[0.2em] text-[hsl(30,12%,94%)]"
               >
                 Download Resume (PDF)
