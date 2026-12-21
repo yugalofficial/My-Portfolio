@@ -2,13 +2,14 @@ import { PROFILE } from '../content/portfolioData';
 
 interface FooterProps {
   onOpenAdmin: () => void;
+  onOpenGithubReadme: () => void;
   onNavigateHome: (sectionId?: string) => void;
 }
 
 /**
  * Section 12 — Pure near-black single-row editorial footer.
  */
-export function Footer({ onOpenAdmin, onNavigateHome }: FooterProps) {
+export function Footer({ onOpenAdmin, onOpenGithubReadme, onNavigateHome }: FooterProps) {
   return (
     <footer className="border-t border-[hsl(0,0%,16%)] bg-[hsl(0,0%,6%)] py-10">
       <div className="mx-auto flex max-w-[1280px] flex-col items-start justify-between gap-5 px-5 sm:px-8 md:flex-row md:items-center lg:px-10">
@@ -53,6 +54,13 @@ export function Footer({ onOpenAdmin, onNavigateHome }: FooterProps) {
           >
             GitHub
           </a>
+          <button
+            type="button"
+            onClick={onOpenGithubReadme}
+            className="transition-colors hover:text-[hsl(8,92%,62%)]"
+          >
+            GitHub README
+          </button>
           <button
             type="button"
             onClick={onOpenAdmin}

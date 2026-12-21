@@ -12,6 +12,7 @@ import { ContactSection } from './components/ContactSection';
 import { CaseStudyView } from './components/CaseStudyView';
 import { AdminConsole } from './components/AdminConsole';
 import { Footer } from './components/Footer';
+import { GitHubProfileReadmeModal } from './components/GitHubProfileReadmeModal';
 import { PROFILE, PROJECTS } from './content/portfolioData';
 
 type RouteState =
@@ -80,6 +81,7 @@ function parseHashRoute(hash: string): RouteState {
 export default function App() {
   const [route, setRoute] = useState<RouteState>(() => parseHashRoute(window.location.hash));
   const [presetInquiryType, setPresetInquiryType] = useState<string | undefined>(undefined);
+  const [githubReadmeOpen, setGithubReadmeOpen] = useState(false);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -160,7 +162,7 @@ export default function App() {
               <SystemsRowsSection onOpenCaseStudy={openCaseStudy} />
               <SelectedWork onOpenCaseStudy={openCaseStudy} />
               <CredentialsAndNumbers />
-              <AboutAndSkills />
+              <AboutAndSkills onOpenGithubReadme={() => setGithubReadmeOpen(true)} />
               <ContactSection presetInquiryType={presetInquiryType} />
             </>
           )}
@@ -183,7 +185,16 @@ export default function App() {
           )}
         </main>
 
-        <Footer onOpenAdmin={openAdmin} onNavigateHome={navigateHome} />
+        <Footer
+          onOpenAdmin={openAdmin}
+          onOpenGithubReadme={() => setGithubReadmeOpen(true)}
+          onNavigateHome={navigateHome}
+        />
+
+        <GitHubProfileReadmeModal
+          open={githubReadmeOpen}
+          onClose={() => setGithubReadmeOpen(false)}
+        />
       </div>
     </PortfolioErrorBoundary>
   );

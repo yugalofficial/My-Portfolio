@@ -1,12 +1,16 @@
 import { useState } from 'react';
-import { ArrowDownToLine } from 'lucide-react';
+import { ArrowDownToLine, Github } from 'lucide-react';
 import {
   EDUCATION_LIST,
   EXPERIENCE_TIMELINE,
   PROFILE,
 } from '../content/portfolioData';
 
-export function AboutAndSkills() {
+interface AboutAndSkillsProps {
+  onOpenGithubReadme?: () => void;
+}
+
+export function AboutAndSkills({ onOpenGithubReadme }: AboutAndSkillsProps) {
   const [imgError, setImgError] = useState(false);
 
   return (
@@ -67,7 +71,7 @@ export function AboutAndSkills() {
               </p>
             </div>
 
-            <div className="mt-10 border-t border-[hsl(0,0%,16%)] pt-7">
+            <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-4 border-t border-[hsl(0,0%,16%)] pt-7">
               <a
                 href={PROFILE.resumeUrl}
                 download={PROFILE.resumeFilename}
@@ -76,6 +80,17 @@ export function AboutAndSkills() {
                 <ArrowDownToLine className="h-4 w-4 text-[hsl(8,92%,62%)]" aria-hidden="true" />
                 <span>Download full resume &amp; credentials (PDF)</span>
               </a>
+
+              {onOpenGithubReadme && (
+                <button
+                  type="button"
+                  onClick={onOpenGithubReadme}
+                  className="group inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-[hsl(30,12%,94%)] underline decoration-[hsl(0,0%,32%)] underline-offset-8 transition-colors hover:text-[hsl(8,92%,62%)] hover:decoration-[hsl(8,92%,62%)]"
+                >
+                  <Github className="h-4 w-4 text-[hsl(8,92%,62%)]" aria-hidden="true" />
+                  <span>Enhanced GitHub README</span>
+                </button>
+              )}
             </div>
 
             {/* Quiet Verified Experience & Education Timeline */}
