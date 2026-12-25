@@ -37,7 +37,7 @@
 <!-- Primary Action Badges -->
 <p align="center">
   <a href="https://yugalofficial.github.io/My-Portfolio/">
-    <img src="https://img.shields.io/badge/LIVE%20PORTFOLIO-F75C46?style=for-the-badge&logo=vercel&logoColor=0F0F0F" alt="Live Portfolio" />
+    <img src="https://img.shields.io/badge/LIVE%20PORTFOLIO-F75C46?style=for-the-badge&logo=githubpages&logoColor=0F0F0F" alt="Live Portfolio" />
   </a>
   <a href="https://linkedin.com/in/yugalofficial">
     <img src="https://img.shields.io/badge/LINKEDIN-171717?style=for-the-badge&logo=linkedin&logoColor=F75C46" alt="LinkedIn" />
@@ -45,7 +45,7 @@
   <a href="mailto:yugalna28@gmail.com">
     <img src="https://img.shields.io/badge/EMAIL%20ME-171717?style=for-the-badge&logo=gmail&logoColor=F75C46" alt="Email Yugal" />
   </a>
-  <a href="https://yugalofficial.github.io/My-Portfolio/assets/aistudio/Yugal_Ai_Resume_ec81b4a5.pdf">
+  <a href="https://yugalofficial.github.io/My-Portfolio/assets/Yugal_AI_Software_Engineer_Resume.pdf">
     <img src="https://img.shields.io/badge/RESUME%20PDF-171717?style=for-the-badge&logo=readthedocs&logoColor=F3EFEB" alt="Download Resume PDF" />
   </a>
 </p>

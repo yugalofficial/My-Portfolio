@@ -23,9 +23,9 @@ export const PROFILE = {
   whatsappHref: 'https://wa.me/919711828344',
   linkedin: 'https://linkedin.com/in/yugalofficial',
   github: 'https://github.com/YugalOfficial',
-  resumeUrl: resolvePublicAsset('assets/aistudio/Yugal_Ai_Resume_ec81b4a5.pdf'),
+  resumeUrl: resolvePublicAsset('assets/Yugal_AI_Software_Engineer_Resume.pdf'),
   resumeFilename: 'Yugal_AI_Software_Engineer_Resume.pdf',
-  heroPortrait: resolvePublicAsset('assets/aistudio/file_00000000d7408211bc95b74ef9cd710e_185787fd.png'),
+  heroPortrait: resolvePublicAsset('assets/yugal-portrait.png'),
   bioPortrait: bioPortraitImg,
 };
 

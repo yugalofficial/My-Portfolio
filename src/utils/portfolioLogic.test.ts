@@ -243,12 +243,12 @@ test('isValidAppsScriptUrl strictly accepts HTTPS Google Apps Script Web App exe
 test('resolvePublicAsset generates GitHub Pages-safe relative asset paths', async () => {
   const { resolvePublicAsset } = await import('../config/backendConfig');
   assert.equal(
-    resolvePublicAsset('/assets/aistudio/Yugal_Ai_Resume_ec81b4a5.pdf'),
-    './assets/aistudio/Yugal_Ai_Resume_ec81b4a5.pdf'
+    resolvePublicAsset('/assets/Yugal_AI_Software_Engineer_Resume.pdf'),
+    './assets/Yugal_AI_Software_Engineer_Resume.pdf'
   );
   assert.equal(
-    resolvePublicAsset('assets/aistudio/file_00000000d7408211bc95b74ef9cd710e_185787fd.png'),
-    './assets/aistudio/file_00000000d7408211bc95b74ef9cd710e_185787fd.png'
+    resolvePublicAsset('assets/yugal-portrait.png'),
+    './assets/yugal-portrait.png'
   );
 });
 
