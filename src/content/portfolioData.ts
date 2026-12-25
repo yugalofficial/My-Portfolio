@@ -1,8 +1,14 @@
 import bioPortraitImg from '../assets/images/bio_yugal_portrait_1796499043615.jpg';
-import envIntelligenceImg from '../assets/images/project_env_intelligence_1796414044145.jpg';
-import medichatRagImg from '../assets/images/project_medichat_rag_1796414044447.jpg';
-import campusConnectImg from '../assets/images/project_campus_connect_1796414045139.jpg';
-import hospitalTrackerImg from '../assets/images/project_hospital_tracker_1796414044372.jpg';
+import envIntelligenceConceptImg from '../assets/images/project_env_intelligence_1796414044145.jpg';
+import medichatConceptImg from '../assets/images/project_medichat_rag_1796414044447.jpg';
+import campusConnectConceptImg from '../assets/images/project_campus_connect_1796414045139.jpg';
+import hospitalTrackerConceptImg from '../assets/images/project_hospital_tracker_1796414044372.jpg';
+import envIntelligenceImg from '../assets/images/project_env_intel_v2_1798202927662.jpg';
+import medichatRagImg from '../assets/images/project_medichat_rag_v2_1798202931055.jpg';
+import campusConnectImg from '../assets/images/project_campus_connect_v2_1798202929594.jpg';
+import hospitalTrackerImg from '../assets/images/project_hospital_tracker_v2_1798202932662.jpg';
+import envPipelineImg from '../assets/images/case_env_pipeline_v2_1798202931025.jpg';
+import ragPipelineImg from '../assets/images/case_rag_pipeline_v2_1798202931535.jpg';
 import { resolvePublicAsset } from '../config/backendConfig';
 import type { ProjectCaseStudy } from '../types/portfolio';
 
@@ -317,7 +323,19 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     achievement: 'Smart India Hackathon Grand Finalist',
     thumbnail: envIntelligenceImg,
     thumbnailAlt:
-      'Dark editorial topographic visualization of metropolitan air quality monitoring nodes and atmospheric flow contours across Delhi-NCR',
+      'Dark-studio widescreen display showcasing the Environmental Intelligence Platform dashboard with Delhi-NCR air quality map, PM2.5 charts, and policy recommendations',
+    gallery: [
+      {
+        src: envPipelineImg,
+        alt: 'Minimalist 3D terrain contour model showing Delhi-NCR telemetry nodes feeding coral data curves into an analytical glass prism',
+        caption: 'Telemetry & Attribution Architecture — Multi-station readings converge into FastAPI & Gemini policy synthesis.',
+      },
+      {
+        src: envIntelligenceConceptImg,
+        alt: 'Editorial topographic atmospheric flow visualization across metropolitan air quality monitoring stations',
+        caption: 'Regional Air Quality Flow — Conceptual visualization of Delhi-NCR particulate dispersion tracking.',
+      },
+    ],
     technologies: [
       'Python',
       'FastAPI',
@@ -479,7 +497,19 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     achievement: 'End-to-End Citation-Grounded RAG Pipeline',
     thumbnail: medichatRagImg,
     thumbnailAlt:
-      'Minimalist smoked glass layers and coherent light beams symbolizing semantic chunking and vector retrieval in medical documents',
+      'Dark-studio laptop displaying the MediChat split-screen RAG assistant with highlighted medical reference document, grounded citations, and vector graph',
+    gallery: [
+      {
+        src: ragPipelineImg,
+        alt: '3D smoked-glass document planes breaking into semantic embedding cubes aligned along an electric coral retrieval laser beam',
+        caption: 'RAG Retrieval Pipeline — PDF semantic chunking, FAISS vector indexing, and grounded passage selection.',
+      },
+      {
+        src: medichatConceptImg,
+        alt: 'Minimalist smoked glass layers and coherent light beams symbolizing semantic retrieval inside medical documents',
+        caption: 'Document Grounding Concept — Layered verification separating retrieved evidence from generated synthesis.',
+      },
+    ],
     technologies: [
       'Python',
       'Streamlit',
@@ -637,7 +667,14 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     achievement: '3rd Position — Shivaji College Internal Hackathon',
     thumbnail: campusConnectImg,
     thumbnailAlt:
-      'Editorial twilight architectural view of a modern glass university innovation pavilion representing Campus Connect',
+      'Dark-studio desktop monitor and smartphone displaying the Campus Connect university platform with live event cards, announcements, and schedule grid',
+    gallery: [
+      {
+        src: campusConnectConceptImg,
+        alt: 'Editorial twilight architectural view of a modern glass university innovation pavilion representing Campus Connect',
+        caption: 'Campus Experience Concept — Unifying fragmented college announcements, workshops, and hackathon sign-ups.',
+      },
+    ],
     technologies: [
       'React',
       'TypeScript',
@@ -767,7 +804,14 @@ export const PROJECTS: readonly ProjectCaseStudy[] = [
     achievement: 'Zero-Cost Serverless Civic Utility Architecture',
     thumbnail: hospitalTrackerImg,
     thumbnailAlt:
-      'Isometric matte charcoal civic cartography map with luminous cobalt routing lines leading to architectural hospital nodes',
+      'Dark-studio tablet and smartphone displaying the Smart Hospital Bed Tracker city map with coral routing path and live ICU and general bed capacity cards',
+    gallery: [
+      {
+        src: hospitalTrackerConceptImg,
+        alt: 'Isometric matte charcoal civic cartography map with luminous routing lines connecting nearby hospital nodes',
+        caption: 'Civic Geospatial Routing — Zero-ops hospital lookup backed by Google Maps, Geolocation, and Apps Script APIs.',
+      },
+    ],
     technologies: [
       'JavaScript',
       'Google Apps Script',

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Github, ShieldAlert } from 'lucide-react';
 import { PROJECTS } from '../content/portfolioData';
@@ -19,6 +19,11 @@ export function CaseStudyView({
 }: CaseStudyViewProps) {
   const [activeNodeId, setActiveNodeId] = useState(project.architectureNodes[0]?.id ?? '');
   const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setActiveNodeId(project.architectureNodes[0]?.id ?? '');
+    setImgError(false);
+  }, [project.slug, project.architectureNodes]);
 
   const activeNode =
     project.architectureNodes.find((n) => n.id === activeNodeId) ??
@@ -280,6 +285,35 @@ export function CaseStudyView({
             </p>
           </div>
         )}
+
+        {project.gallery && project.gallery.length > 0 && (
+          <div className="mt-10">
+            <p className="editorial-label">Visual Systems &amp; Concept Plates</p>
+            <div
+              className={`mt-5 grid grid-cols-1 gap-6 ${
+                project.gallery.length > 1 ? 'md:grid-cols-2' : ''
+              }`}
+            >
+              {project.gallery.map((plate) => (
+                <figure
+                  key={plate.src}
+                  className="overflow-hidden border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,9%)]"
+                >
+                  <img
+                    src={plate.src}
+                    alt={plate.alt}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    className="aspect-[16/9] w-full object-cover"
+                  />
+                  <figcaption className="border-t border-[hsl(0,0%,16%)] px-4 py-3 text-xs font-light leading-relaxed text-[hsl(30,4%,58%)]">
+                    {plate.caption}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Technology Decisions & AI Safeguards */}
@@ -456,17 +490,28 @@ export function CaseStudyView({
               key={rel.slug}
               type="button"
               onClick={() => onSelectProject(rel.slug)}
-              className="group flex flex-col items-start border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,9%)] p-6 text-left transition-colors hover:border-[hsl(8,92%,62%)]"
+              className="group flex flex-col items-start overflow-hidden border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,9%)] text-left transition-colors hover:border-[hsl(8,92%,62%)]"
             >
-              <span className="font-mono text-xs text-[hsl(8,92%,62%)] tabular-nums">
-                {rel.number} · {rel.year} · {rel.status}
-              </span>
-              <span className="mt-2 font-display text-lg font-semibold text-[hsl(30,12%,94%)] group-hover:text-white">
-                {rel.title}
-              </span>
-              <span className="mt-2 text-xs font-light leading-relaxed text-[hsl(30,4%,58%)]">
-                {rel.valueProposition}
-              </span>
+              <div className="w-full overflow-hidden border-b border-[hsl(0,0%,16%)] bg-[hsl(0,0%,6%)]">
+                <img
+                  src={rel.thumbnail}
+                  alt={rel.thumbnailAlt}
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  className="aspect-[16/9] w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]"
+                />
+              </div>
+              <div className="p-6">
+                <span className="font-mono text-xs text-[hsl(8,92%,62%)] tabular-nums">
+                  {rel.number} · {rel.year} · {rel.status}
+                </span>
+                <span className="mt-2 block font-display text-lg font-semibold text-[hsl(30,12%,94%)] group-hover:text-white">
+                  {rel.title}
+                </span>
+                <span className="mt-2 block text-xs font-light leading-relaxed text-[hsl(30,4%,58%)]">
+                  {rel.valueProposition}
+                </span>
+              </div>
             </button>
           ))}
         </div>

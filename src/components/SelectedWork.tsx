@@ -34,8 +34,8 @@ function EditorialProjectCard({
         aria-label={`Open case study for ${project.title}`}
         className="w-full text-left focus-visible:outline-2 focus-visible:outline-[hsl(8,92%,62%)]"
       >
-        {/* Clean Editorial Image Frame (scale 1 -> 1.05 over 0.9s on hover) */}
-        <div className="relative aspect-[4/3] w-full overflow-hidden border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,9%)]">
+        {/* Clean Editorial 16:9 Showcase Frame (scale 1 -> 1.04 over 0.9s on hover) */}
+        <div className="relative aspect-[16/9] w-full overflow-hidden border border-[hsl(0,0%,16%)] bg-[hsl(0,0%,9%)]">
           {!imgError ? (
             <img
               src={project.thumbnail}
@@ -43,7 +43,7 @@ function EditorialProjectCard({
               loading="lazy"
               referrerPolicy="no-referrer"
               onError={() => setImgError(true)}
-              className="h-full w-full object-cover transition-transform duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
+              className="h-full w-full object-cover transition-transform duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]"
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center bg-[hsl(0,0%,9%)] p-8">
@@ -52,6 +52,12 @@ function EditorialProjectCard({
               </span>
             </div>
           )}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-3 left-3 border border-white/10 bg-[hsl(0,0%,6%)]/75 px-2.5 py-1 font-mono text-[10px] tracking-[0.18em] text-[hsl(30,12%,94%)] backdrop-blur-sm tabular-nums"
+          >
+            {project.number}
+          </span>
         </div>
 
         {/* Unboxed Metadata + Title + Concrete Outcome */}

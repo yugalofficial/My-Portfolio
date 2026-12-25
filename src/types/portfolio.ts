@@ -26,6 +26,12 @@ export interface ProjectChallenge {
   solution: string;
 }
 
+export interface ProjectGalleryImage {
+  src: string;
+  alt: string;
+  caption: string;
+}
+
 export interface ProjectCaseStudy {
   slug: string;
   number: string;
@@ -38,6 +44,7 @@ export interface ProjectCaseStudy {
   achievement?: string;
   thumbnail: string;
   thumbnailAlt: string;
+  gallery?: ProjectGalleryImage[];
   technologies: string[];
   repos: ProjectRepoLink[];
   liveDemoNote?: string;
